@@ -20,6 +20,17 @@ Every line here is in `main` and builds clean on native + wasm32.
   - `python/cardsim_test`: Python client + `spawn()` context manager + pytest-friendly shape.
 - **M10 — Docs.** Root README, this roadmap, [`docs/architecture.md`](docs/architecture.md) covering threading and data flow, per-area READMEs for `web/` and `python/`.
 
+## Beyond M10 — landed post-spec
+
+These weren't in the original M1–M10 plan but shipped on the way to a usable dev loop.
+
+- **App-authoring layer.** `cardputer-hal` defines per-peripheral traits (`Display`, `Keyboard`, `Time`, `Led`, `BtnA`, `Sd`, `Ir`, `Speaker`, `Mic`, `Wifi`, `Imu`, `AudioCodec`, `Jack`) plus a `Platform` struct of `Box<dyn Trait + Send + Sync>` handles. The `cardputer` umbrella crate is the user-facing surface: `prelude`, `cardputer::run(firmware)` (sim, parses CLI), `cardputer::run_device(firmware)` (device, `-> !`).
+- **Device backend (`cardputer-hal-esp`).** `no_std` ESP32-S3 backend on `esp-hal 0.23`. **Real drivers**: ST7789 display via `mipidsi` + `embedded-graphics` (pin map + 40/53 offset transcribed from upstream); 4×14 keyboard matrix scan matching `IOMatrixKeyboardReader::update` exactly (phys-to-logical mapping verified against M5 source); G0 button on GPIO0 with edge tracking; **WS2812 LED via direct RMT bit-bang** (hardware-timed); **I2S speaker** with DMA at 44.1 kHz Philips 16-bit (`tone()` and `play_pcm()`); **WiFi init + connect/disconnect** via esp-wifi 0.12; `EspTime`. **Stubs remaining**: mic, SD, IR, IMU, codec, jack. **WiFi runtime extensions still to wire**: smoltcp/embassy-net for `local_ip()` and WPA password support.
+- **Build + flash story.** Per-crate `.cargo/config.toml` for the esp crate, workspace-level `flash` / `dbuild` aliases, `Makefile` shortcuts (`make flash APP=…`). Same `fn firmware(p: Platform)` source compiles to host + xtensa-esp32s3-none-elf.
+- **Test infrastructure (119 tests, ~63% line coverage host-wide).** Pure-logic unit tests in `cardputer-hal` (matrix, traits, types). Integration tests for every `Sim*` peripheral via the trait surface + the `SimPlatform → Platform` bridge. Direct `BoardState` tests for FIFO + overflow policies. `cardsim-script` unit tests + a real TCP loopback test. Headless end-to-end tests including PNG round-trips. SD path-escape tests including symlink traversal. Audio ring-buffer + Framebuffer 565 conversion tests. CLI parser tests after refactoring `parse_args` for testability.
+- **CI + tooling.** `Makefile` wrapping every common workflow (`make help` is the table of contents). `.github/workflows/ci.yml` runs fmt, clippy `-D warnings`, tests on Linux + macOS, coverage upload, and a separate `device` job cross-compiling every `cardputer`-feature example to xtensa-esp32s3-none-elf so the device backend can't silently rot.
+- **Demos.** `rust-app-quickstart` (typing test), `rust-clock` (stopwatch), `rust-piano` (chromatic keyboard + LED rainbow), `rust-snake` (game). All four build for sim + device.
+
 ## Next up
 
 ### M7 — M5Cardputer C++ ABI shim
@@ -35,6 +46,27 @@ Sketch:
 Coverage goal for v1: 90% of `M5Cardputer.h` and the 30 most-used `LovyanGFX` methods, validated against the top 50 community Cardputer projects.
 
 Effort: 2–3 weeks of focused side-project evenings per the spec; one minimal end-to-end (blink + keyboard echo) sketch fits in a single deep session.
+
+### Device-backend peripherals to graduate from stub → real driver
+
+Each one is a self-contained focused PR using the trait + static-mutex pattern that the display + keyboard already follow. Pin numbers and protocol details all come from the upstream M5Cardputer Arduino library.
+
+**Done:**
+- ✅ **WS2812 LED on GPIO21** — direct RMT bit-bang, hardware-timed. No external smartled crate dep.
+- ✅ **Speaker** — real I2S0 + DMA on GPIO 41/42/43. Philips 16-bit @ 44.1 kHz. `tone()` and `play_pcm()` both wired.
+- ✅ **WiFi (init + connect/disconnect)** — esp-wifi 0.12 (pinned to esp-hal 0.23), station mode, open networks. Controller initialized at boot.
+
+**Still to do:**
+1. **WiFi: full network stack** — wire `smoltcp` or `embassy-net` on top of the existing `WifiDevice` so `local_ip()` actually reports a DHCP address. Add `connect_with_password()` for WPA. Surface RSSI for `signal_dbm()`.
+2. **Microphone** — PDM input on GPIO 43/46. Shares the I2S clock with the speaker — needs careful peripheral allocation.
+3. **SD card** — SPI3 on GPIO 12/14/39/40 (separate bus from LCD's SPI2). `embedded-sdmmc` for FAT.
+4. **IR transmitter** — RMT TX on GPIO 44. Competes with LED for RMT channels; need allocation.
+5. **IMU / codec / jack** — Cardputer-Adv only.
+6. **ESP-IDF App Descriptor (`esp_app_desc_t`)** — add `esp-bootloader-esp-idf` as a `cardputer-hal-esp` dep and emit the descriptor via `esp_app_desc!()` at crate root so binaries are recognized by espflash 4.x. This unpins the `espflash --version "^3.3"` workaround currently documented in [`docs/writing-apps.md`](docs/writing-apps.md#troubleshooting) and the `Makefile`'s `esp-setup` target. Small change; requires verifying the dep version matches our esp-hal 0.23 pin.
+
+### Naming / publishing
+
+The `cardputer` crate name is already taken on crates.io ([syurazo's utilities crate](https://crates.io/crates/cardputer), unrelated). If we publish, the umbrella crate renames to `cardputer-sim`; the workspace internals can keep their current names.
 
 ## Browser polish
 
@@ -77,6 +109,7 @@ These would be cool but are not what this project is. Pulling them in would comp
 Each "next up" / "mid-term" item is small enough to be a self-contained PR. The flow when adding new surface:
 
 1. Read the relevant section of [`docs/architecture.md`](docs/architecture.md).
-2. Add the peripheral or command in the order documented there (state → handle → SimPlatform → scripting → demo).
-3. Run `cargo test --workspace` (the headless diff helpers have unit tests; new tests welcome).
+2. Add the peripheral or command in the order documented there (state → handle → trait impl in `cardputer-hal-sim` → device impl in `cardputer-hal-esp` → scripting → demo).
+3. `make test fmt-check clippy` before pushing — CI gates on all three.
 4. If browser-relevant, also `cargo build -p frontend-wasm --target wasm32-unknown-unknown`.
+5. If device-backend-touching, `make dbuild APP=rust-app-quickstart` (or any device-buildable app) to make sure the xtensa side still compiles.

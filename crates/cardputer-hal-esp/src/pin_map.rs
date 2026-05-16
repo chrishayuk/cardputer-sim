@@ -13,8 +13,12 @@ pub const LCD_BL: u8 = 38; // backlight, active high
 
 pub const LCD_WIDTH: u16 = 240;
 pub const LCD_HEIGHT: u16 = 135;
-pub const LCD_X_OFFSET: u16 = 40; // ST7789 240×135 panels have a 40px column offset
-pub const LCD_Y_OFFSET: u16 = 53;
+// ST7789 240×135 panels need a memory-window offset that varies by batch.
+// (52, 40) is what M5Cardputer panels actually want — verified by a first-
+// flash test that showed factory firmware bleeding through the rightmost
+// 12 px when we used the more-commonly-cited (40, 53).
+pub const LCD_X_OFFSET: u16 = 52;
+pub const LCD_Y_OFFSET: u16 = 40;
 
 // ── Keyboard matrix (4 rows × 14 cols, via 74HC138 row mux + GPIO cols) ──
 // Cardputer drives 3 GPIOs to select one of 4 active rows via a 138 decoder,

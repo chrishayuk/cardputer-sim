@@ -1,0 +1,22 @@
+[package]
+name = "rust-wifi-status"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+description = "Cardputer demo: connect to an open WiFi network and display link state"
+
+[[bin]]
+name = "rust-wifi-status"
+path = "src/main.rs"
+
+[features]
+default = ["sim"]
+sim = ["cardputer-sim/sim"]
+device = ["cardputer-sim/device", "dep:esp-hal", "dep:esp-backtrace"]
+
+[dependencies]
+cardputer-sim = { workspace = true, default-features = false }
+esp-hal = { version = "0.23", features = ["esp32s3"], optional = true }
+esp-backtrace = { version = "0.15", features = [
+    "esp32s3", "panic-handler", "exception-handler", "println",
+], optional = true }

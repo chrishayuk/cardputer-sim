@@ -1,8 +1,4 @@
-//! Cardputer demo: a single-row chromatic-ish piano. Home-row keys (a..l)
-//! play the C major octave; the row above (q..p) plays the next octave up.
-//!
-//! Demonstrates: `p.keyboard`, `p.speaker.tone`, `p.led.set_rgb`,
-//! per-key event dispatch.
+//! Cardputer demo: single-row chromatic piano via cardputer-ui.
 
 #![cfg_attr(feature = "device", no_std)]
 #![cfg_attr(feature = "device", no_main)]
@@ -12,6 +8,7 @@ extern crate alloc;
 use alloc::format;
 
 use cardputer::prelude::*;
+use cardputer::ui::{self, tokens, Size, Variant};
 
 #[cfg(feature = "device")]
 use esp_backtrace as _;
@@ -27,12 +24,7 @@ fn main() -> std::process::ExitCode {
     cardputer::run(firmware)
 }
 
-const ORANGE: Color = Color::rgb(0xFF, 0x80, 0x10);
-const DIM: Color = Color::rgb(0x80, 0x80, 0x80);
-
-/// `(key, frequency_hz, label)` table. Frequencies are equal-temperament.
 const NOTES: &[(char, u32, &str)] = &[
-    // C4 major scale on the home row
     ('a', 262, "C4"),
     ('s', 294, "D4"),
     ('d', 330, "E4"),
@@ -42,7 +34,6 @@ const NOTES: &[(char, u32, &str)] = &[
     ('j', 494, "B4"),
     ('k', 523, "C5"),
     ('l', 587, "D5"),
-    // C5 major octave continued on QWERTY row
     ('q', 523, "C5"),
     ('w', 587, "D5"),
     ('e', 659, "E5"),
@@ -61,12 +52,11 @@ fn note_for(c: char) -> Option<(u32, &'static str)> {
 }
 
 fn firmware(p: Platform) {
-    p.display.fill(Color::BLACK);
-    p.display.fill_rect(0, 0, 240, 14, ORANGE);
-    p.display.draw_text(4, 3, "piano", Color::BLACK);
-    p.display
-        .draw_text(4, 28, "a..l = C major, q..i = octave up", DIM);
-    p.display.draw_text(4, 120, "esc=quit", DIM);
+    ui::layout(
+        &p,
+        "piano",
+        Some("a..l = C major   q..i = octave up   esc=quit"),
+    );
 
     let mut frame = 0u32;
     loop {
@@ -78,16 +68,16 @@ fn firmware(p: Platform) {
         for &c in &ev.chars {
             if let Some((freq, label)) = note_for(c) {
                 p.speaker.tone(freq, 200, 16_000);
-                // Visual feedback: LED color drifts through the rainbow with
-                // each press, big label updates.
+
                 let hue = (frame * 30) % 360;
                 let (r, g, b) = hsv(hue, 255, 200);
                 p.led.set_rgb(r, g, b);
                 frame = frame.wrapping_add(1);
 
-                let line = format!("{}  {}Hz", label, freq);
-                p.display.fill_rect(0, 60, 240, 14, Color::BLACK);
-                p.display.draw_text(60, 62, &line, Color::WHITE);
+                p.display.fill_rect(0, 40, 240, 50, tokens::color::BG);
+                ui::text_centered(&p, 42, label, Size::Lg, Variant::Primary);
+                let freq_line = format!("{freq} Hz");
+                ui::text_centered(&p, 76, &freq_line, Size::Sm, Variant::Muted);
             }
         }
 
@@ -95,7 +85,6 @@ fn firmware(p: Platform) {
     }
 }
 
-/// Tiny HSV → RGB for visual LED feedback. h in 0..360, s/v in 0..255.
 fn hsv(h: u32, s: u8, v: u8) -> (u8, u8, u8) {
     let h = (h % 360) as i32;
     let s = s as i32;

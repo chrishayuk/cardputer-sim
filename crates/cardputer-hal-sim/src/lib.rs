@@ -7,7 +7,10 @@ pub use cardputer_hal::SdError;
 use cardputer_hal::{Board, Color, KeyEvents, DISPLAY_HEIGHT, DISPLAY_WIDTH};
 use cardsim_core::{LedState, SharedAudioIn, SharedAudioOut, SharedBoard as CoreSharedBoard};
 use embedded_graphics::{
-    mono_font::{ascii::FONT_6X10, MonoTextStyle},
+    mono_font::{
+        ascii::{FONT_10X20, FONT_6X10},
+        MonoTextStyle,
+    },
     pixelcolor::Rgb565,
     prelude::*,
     text::{Baseline, Text},
@@ -94,6 +97,14 @@ impl SimDisplay {
     pub fn draw_text(&self, x: i32, y: i32, text: &str, color: Color) {
         let rgb = Rgb565::new(color.r >> 3, color.g >> 2, color.b >> 3);
         let style = MonoTextStyle::new(&FONT_6X10, rgb);
+        let mut board = self.board.lock().unwrap();
+        let _ = Text::with_baseline(text, Point::new(x, y), style, Baseline::Top)
+            .draw(&mut board.framebuffer);
+    }
+
+    pub fn draw_text_big(&self, x: i32, y: i32, text: &str, color: Color) {
+        let rgb = Rgb565::new(color.r >> 3, color.g >> 2, color.b >> 3);
+        let style = MonoTextStyle::new(&FONT_10X20, rgb);
         let mut board = self.board.lock().unwrap();
         let _ = Text::with_baseline(text, Point::new(x, y), style, Baseline::Top)
             .draw(&mut board.framebuffer);
@@ -424,6 +435,9 @@ impl cardputer_hal::Display for SimDisplay {
     }
     fn draw_text(&self, x: i32, y: i32, text: &str, color: Color) {
         SimDisplay::draw_text(self, x, y, text, color)
+    }
+    fn draw_text_big(&self, x: i32, y: i32, text: &str, color: Color) {
+        SimDisplay::draw_text_big(self, x, y, text, color)
     }
     fn flush(&self) {
         SimDisplay::flush(self)

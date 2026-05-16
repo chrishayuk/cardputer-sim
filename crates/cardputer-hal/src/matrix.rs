@@ -133,20 +133,29 @@ pub const PHYS_COLS: usize = 7;
 /// Map a `(phys_row, phys_col)` scan position to the logical
 /// [`KEY_MATRIX`] coordinate.
 ///
-/// The original Cardputer wires 8 physical rows (selected via a 74HC138
-/// 3-to-8 decoder) × 7 physical column inputs, 56 keys total. The logical
-/// matrix is shaped 4 rows × 14 cols, also 56 entries; each logical row is
-/// covered by two consecutive physical rows, with phys cols 0..7 covering
-/// logical cols 0..7 on even phys rows and logical cols 7..14 on odd phys
-/// rows.
+/// Transcribed from the upstream M5Cardputer Arduino library
+/// (`IOMatrixKeyboardReader::update` in `IOMatrix.cpp`). The original
+/// Cardputer wires 8 physical rows (selected via 3 GPIOs feeding a 74HC138
+/// decoder) × 7 physical column inputs, 56 keys total. Each phys column
+/// covers two logical columns; whether it's the "x_1" (even logical col)
+/// or "x_2" (odd logical col) depends on which half of phys rows is active:
+/// - phys rows 0..3 cover odd logical cols, with logical row = 3 − phys_row
+/// - phys rows 4..7 cover even logical cols, with logical row = 7 − phys_row
 ///
 /// Out-of-range inputs are returned as-is and may produce out-of-range
 /// logical coordinates; callers should bounds-check against
 /// [`MATRIX_ROWS`] / [`MATRIX_COLS`].
 pub const fn phys_to_logical(phys_row: usize, phys_col: usize) -> MatrixPos {
+    let (log_row, log_col) = if phys_row > 3 {
+        // x_1 half: even logical cols, row counts down from 3.
+        (7usize.saturating_sub(phys_row), phys_col * 2)
+    } else {
+        // x_2 half: odd logical cols, row counts down from 3.
+        (3usize.saturating_sub(phys_row), phys_col * 2 + 1)
+    };
     MatrixPos {
-        row: (phys_row / 2) as u8,
-        col: ((phys_row % 2) * PHYS_COLS + phys_col) as u8,
+        row: log_row as u8,
+        col: log_col as u8,
     }
 }
 
@@ -157,8 +166,15 @@ pub const fn phys_to_logical(phys_row: usize, phys_col: usize) -> MatrixPos {
 pub const fn logical_to_phys(pos: MatrixPos) -> (usize, usize) {
     let log_row = pos.row as usize;
     let log_col = pos.col as usize;
-    let phys_row = log_row * 2 + log_col / PHYS_COLS;
-    let phys_col = log_col % PHYS_COLS;
+    let phys_col = log_col / 2;
+    #[allow(clippy::manual_is_multiple_of)] // const fn can't call is_multiple_of yet
+    let phys_row = if log_col % 2 == 0 {
+        // Even logical col → x_1 half (phys rows 4..7), log_row = 7 - phys_row.
+        7 - log_row
+    } else {
+        // Odd logical col → x_2 half (phys rows 0..3), log_row = 3 - phys_row.
+        3 - log_row
+    };
     (phys_row, phys_col)
 }
 
@@ -254,15 +270,26 @@ mod tests {
     }
 
     #[test]
-    fn phys_to_logical_anchor_points() {
-        // Phys row 0 covers logical row 0 cols 0..7.
-        assert_eq!(phys_to_logical(0, 0), MatrixPos { row: 0, col: 0 });
-        assert_eq!(phys_to_logical(0, 6), MatrixPos { row: 0, col: 6 });
-        // Phys row 1 covers logical row 0 cols 7..14.
-        assert_eq!(phys_to_logical(1, 0), MatrixPos { row: 0, col: 7 });
-        assert_eq!(phys_to_logical(1, 6), MatrixPos { row: 0, col: 13 });
-        // Phys row 7 covers logical row 3 cols 7..14.
-        assert_eq!(phys_to_logical(7, 6), MatrixPos { row: 3, col: 13 });
+    fn phys_to_logical_matches_m5_iomatrix_anchors() {
+        // Anchors derived from `IOMatrixKeyboardReader::update` in the M5
+        // M5Cardputer library:
+        //   phys row 0..3 → logical row = 3 − phys_row, x_2 (odd cols)
+        //   phys row 4..7 → logical row = 7 − phys_row, x_1 (even cols)
+        //   phys col j    → logical col = 2j (x_1) or 2j+1 (x_2)
+
+        // Phys (0, 0) — bottom-most row in the "x_2" half, col j=0 → log_col 1.
+        assert_eq!(phys_to_logical(0, 0), MatrixPos { row: 3, col: 1 });
+        // Phys (3, 0) — top of the x_2 half, log_row 0, log_col 1.
+        assert_eq!(phys_to_logical(3, 0), MatrixPos { row: 0, col: 1 });
+        // Phys (0, 6) — last col of x_2 half → log_col 13 (BACKSPACE on row 0,
+        // but we're at log_row 3 so this is SPACE).
+        assert_eq!(phys_to_logical(0, 6), MatrixPos { row: 3, col: 13 });
+        // Phys (4, 0) — bottom of x_1 half, log_row 3, log_col 0 → CTRL.
+        assert_eq!(phys_to_logical(4, 0), MatrixPos { row: 3, col: 0 });
+        // Phys (7, 0) — top of x_1 half, log_row 0, log_col 0 → '`'/'~'.
+        assert_eq!(phys_to_logical(7, 0), MatrixPos { row: 0, col: 0 });
+        // Phys (7, 6) — top of x_1 half, last col → log (0, 12) → '='/'+'.
+        assert_eq!(phys_to_logical(7, 6), MatrixPos { row: 0, col: 12 });
     }
 
     #[test]

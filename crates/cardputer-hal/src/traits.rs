@@ -18,7 +18,16 @@ pub trait Display: Send + Sync {
     fn height(&self) -> u32;
     fn fill(&self, color: Color);
     fn fill_rect(&self, x: i32, y: i32, w: u32, h: u32, color: Color);
+    /// Render text at the default 6×10 monospace font — fine for fine detail
+    /// but small on the real 1.14" Cardputer screen.
     fn draw_text(&self, x: i32, y: i32, text: &str, color: Color);
+    /// Render text at a larger font (10×20) suitable for headlines / values
+    /// you want readable across the room. Default impl falls back to
+    /// `draw_text` so backends that don't yet support multi-font rendering
+    /// still produce something visible.
+    fn draw_text_big(&self, x: i32, y: i32, text: &str, color: Color) {
+        self.draw_text(x, y, text, color);
+    }
     fn flush(&self);
 }
 

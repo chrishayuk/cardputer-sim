@@ -108,9 +108,41 @@ impl Keyboard for EspKeyboard {
                 } else {
                     Level::Low
                 });
-                esp_hal::delay::Delay::new().delay_micros(2);
+                // M5's reference impl uses Arduino digitalRead with no
+                // explicit settle delay; in practice the function-call
+                // overhead is the delay. Our esp-hal direct GPIO read is
+                // faster, so we add a small settle pulse here.
+                esp_hal::delay::Delay::new().delay_micros(10);
                 for phys_col in 0..PHYS_COLS {
                     kb.current[phys_row * PHYS_COLS + phys_col] = kb.cols[phys_col].is_low();
+                }
+            }
+
+            // Optional diagnostic — prints over esp-println whenever ANY
+            // physical key transitions. Compile with `--features kb-debug`
+            // to enable. Shape:
+            //   [kb] phys=(r,c) -> logical=(R,C) cell=Char { lower: 'q', upper: 'Q' }
+            #[cfg(feature = "kb-debug")]
+            for phys_row in 0..PHYS_ROWS {
+                for phys_col in 0..PHYS_COLS {
+                    let idx = phys_row * PHYS_COLS + phys_col;
+                    if kb.current[idx] != kb.previous[idx] {
+                        let pos = phys_to_logical(phys_row, phys_col);
+                        let edge = if kb.current[idx] { "DOWN" } else { "UP  " };
+                        let cell = if (pos.row as usize) < MATRIX_ROWS
+                            && (pos.col as usize) < MATRIX_COLS
+                        {
+                            Some(matrix::cell_at(pos))
+                        } else {
+                            None
+                        };
+                        esp_println::println!(
+                            "[kb] {edge} phys=({phys_row},{phys_col}) -> logical=({},{}) cell={:?}",
+                            pos.row,
+                            pos.col,
+                            cell
+                        );
+                    }
                 }
             }
 

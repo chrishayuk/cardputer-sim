@@ -152,12 +152,27 @@ If you need a custom CLI, skip `run()` and call `cardputer::run_with(cfg, firmwa
 The Cardputer runs an ESP32-S3, which uses the Xtensa LX7 architecture. Xtensa isn't a standard rustc target — you need a separate Rust toolchain (`esp`) managed by `espup`.
 
 ```bash
-cargo install espup espflash
+cargo install espup
+cargo install espflash --version "^3.3" --locked
 espup install
 source ~/export-esp.sh    # adds LIBCLANG_PATH + xtensa-esp-elf to PATH
 ```
 
 `source ~/export-esp.sh` has to run **once per shell session** before any `cargo +esp …` invocation. Most people put it in their shell rc.
+
+**Why espflash is pinned to ^3.3:** espflash 4.x enforces an ESP-IDF App Descriptor header (`esp_app_desc_t`) in every binary it flashes. Our bare-metal esp-hal apps don't currently emit one, so 4.x rejects them with:
+
+```
+× ESP-IDF App Descriptor missing in your `esp-idf` application.
+```
+
+Pinning to 3.x sidesteps the check. The proper long-term fix is to add `esp-bootloader-esp-idf` to `cardputer-hal-esp` and call its `esp_app_desc!()` macro so the descriptor lands in every linked binary — that's tracked on the ROADMAP. Until then, 3.x flashes our apps unchanged.
+
+If you already installed 4.x, downgrade in place:
+
+```bash
+cargo install espflash --version "^3.3" --locked --force
+```
 
 ## Deploying to the device
 
@@ -170,6 +185,15 @@ cargo +esp flash -p my-app
 
 `+esp` is the toolchain selector (handled by rustup before cargo sees it). `flash` is the workspace alias that fills in the long target/feature flags and uses `espflash flash --monitor` as the cargo runner — so the binary is flashed and serial output starts streaming in the same command.
 
-**Current status (skeleton):** the device backend is wired end-to-end — your app compiles for `xtensa-esp32s3-none-elf` and produces a flashable ELF — but most peripherals are stubs that log their calls over `esp-println` rather than driving real hardware. Time delays are real; display/keyboard/LED show up in the serial monitor as text. Each peripheral lands as its own focused PR; see [`cardputer-hal-esp/src/lib.rs`](../crates/cardputer-hal-esp/src/lib.rs) for the TODO list.
+**Current status:** the device backend is wired end-to-end — your app compiles for `xtensa-esp32s3-none-elf` and produces a flashable ELF — and the most-visible peripherals (display, keyboard, LED, speaker, time, G0, WiFi init) are real drivers. Mic, SD, IR, IMU/codec/jack are still stubs that log their calls over `esp-println`. See [`cardputer-hal-esp/src/lib.rs`](../crates/cardputer-hal-esp/src/lib.rs) for the per-peripheral list.
 
-When a peripheral graduates from stub to real driver, your firmware source doesn't change — only the backend.
+When a stub graduates to a real driver, your firmware source doesn't change — only the backend.
+
+## Troubleshooting
+
+- **`× ESP-IDF App Descriptor missing`** — you're on espflash 4.x. Downgrade with `cargo install espflash --version "^3.3" --locked --force`.
+- **`Error: × No response from chip`** — hold the G0 button (right side of the Cardputer) while espflash is in its "Connecting…" phase, release once it gets past that. Subsequent flashes usually don't need this; only the first one after the chip wakes from a fresh reset.
+- **`linker xtensa-esp32s3-elf-gcc not found`** — `source ~/export-esp.sh` hasn't run in this shell yet. The Makefile targets do it for you; raw `cargo +esp …` invocations need it explicit.
+- **No `/dev/cu.usbmodem*` after plugging in** — your USB-C cable is probably power-only. Try a known-good data cable. The ESP32-S3 uses native USB-CDC, so no driver install is needed on macOS.
+- **Display flashes black then nothing visible** — most likely the 240×135 ST7789 offset. Try swapping `LCD_X_OFFSET=40, LCD_Y_OFFSET=53` to `(52, 40)` in `crates/cardputer-hal-esp/src/pin_map.rs`. Different panel batches use different offsets.
+- **`fatal error: 'AudioUnit/AudioUnit.h' file not found` (macOS) or `alsa.h: No such file` (Linux) when building the sim** — your shell has `LIBCLANG_PATH` pointing at the esp toolchain's clang (from `source ~/export-esp.sh`). cpal's `coreaudio-sys` / `alsa-sys` bindgen uses that clang and can't find host SDK headers. Either run `unset LIBCLANG_PATH` first, open a fresh terminal, or use the `make` targets (they clear the env automatically).

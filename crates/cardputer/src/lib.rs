@@ -51,6 +51,12 @@ compile_error!(
     "no backend selected. enable either `sim` (host window) or `device` (ESP32-S3 flash)."
 );
 
+/// Re-exported from the [`cardputer-ui`](https://crates.io/crates/cardputer-ui)
+/// crate so apps using the umbrella keep the ergonomic `cardputer::ui::*`
+/// import path. Apps that don't need the rest of the umbrella can depend
+/// on `cardputer-ui` directly.
+pub use cardputer_ui as ui;
+
 pub use cardputer_hal::{
     AudioCodec, Board, BtnA, Cell, Color, Display, Imu, Ir, Jack, KeyEvent, KeyEvents, Keyboard,
     Led, MatrixPos, Mic, OverflowPolicy, Platform, Sd, SdError, Speaker, Time, Wifi,

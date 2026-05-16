@@ -11,11 +11,11 @@ path = "src/main.rs"
 
 [features]
 default = ["sim"]
-sim = ["cardputer/sim"]
-device = ["cardputer/device", "dep:esp-hal", "dep:esp-backtrace"]
+sim = ["cardputer-sim/sim"]
+device = ["cardputer-sim/device", "dep:esp-hal", "dep:esp-backtrace"]
 
 [dependencies]
-cardputer = { workspace = true, default-features = false }
+cardputer-sim = { workspace = true, default-features = false }
 esp-hal = { version = "0.23", features = ["esp32s3"], optional = true }
 esp-backtrace = { version = "0.15", features = [
     "esp32s3", "panic-handler", "exception-handler", "println",

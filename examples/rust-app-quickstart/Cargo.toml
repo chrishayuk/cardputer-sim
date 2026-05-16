@@ -11,11 +11,14 @@ path = "src/main.rs"
 
 [features]
 default = ["sim"]
-sim = ["cardputer/sim"]
-device = ["cardputer/device", "dep:esp-hal", "dep:esp-backtrace"]
+sim = ["cardputer-sim/sim"]
+device = ["cardputer-sim/device", "dep:esp-hal", "dep:esp-backtrace"]
+# Pass-through to print phys/logical keyboard transitions over serial.
+# `cargo +esp run --features device,kb-debug` (or `make kb-debug`).
+kb-debug = ["cardputer-sim/kb-debug"]
 
 [dependencies]
-cardputer = { workspace = true, default-features = false }
+cardputer-sim = { workspace = true, default-features = false }
 
 # Only used under --features device. esp-hal's #[main] proc-macro emits
 # absolute `::esp_hal::...` paths in its expansion, so the user's crate

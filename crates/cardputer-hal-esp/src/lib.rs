@@ -24,9 +24,7 @@ use alloc::boxed::Box;
 use alloc::string::String;
 use alloc::vec::Vec;
 
-use cardputer_hal::{
-    AudioCodec, Board, Imu, Ir, Jack, Mic, Platform, Sd, SdError, Speaker, Time, Wifi,
-};
+use cardputer_hal::{AudioCodec, Board, Imu, Ir, Jack, Mic, Platform, Sd, SdError, Time};
 
 use esp_backtrace as _;
 
@@ -35,12 +33,16 @@ pub mod display;
 pub mod keyboard;
 pub mod led;
 pub mod pin_map;
+pub mod speaker;
+pub mod wifi;
 
 pub use btn_a::EspBtnA;
 pub use display::EspDisplay;
 pub use esp_hal::main;
 pub use keyboard::EspKeyboard;
 pub use led::EspLed;
+pub use speaker::EspSpeaker;
+pub use wifi::EspWifi;
 
 /// Initialize the global heap. Called by [`run`] before any allocation.
 fn init_heap() {
@@ -83,6 +85,19 @@ where
     );
     led::init(peripherals.RMT, peripherals.GPIO21);
     btn_a::init(peripherals.GPIO0);
+    speaker::init(
+        peripherals.I2S0,
+        peripherals.DMA_CH0,
+        peripherals.GPIO41,
+        peripherals.GPIO43,
+        peripherals.GPIO42,
+    );
+    wifi::init(
+        peripherals.WIFI,
+        peripherals.TIMG0,
+        peripherals.RNG,
+        peripherals.RADIO_CLK,
+    );
 
     let platform = Platform {
         board: Board::Original,
@@ -153,19 +168,6 @@ impl Ir for EspIr {
     }
 }
 
-// ─── Speaker (stub) ──────────────────────────────────────────────────────────
-
-pub struct EspSpeaker;
-
-impl Speaker for EspSpeaker {
-    fn play_pcm(&self, samples: &[i16], sample_rate: u32) {
-        esp_println::println!("[speaker] {} samples @ {} Hz", samples.len(), sample_rate);
-    }
-    fn tone(&self, freq_hz: u32, duration_ms: u32, _amplitude: i16) {
-        esp_println::println!("[speaker] tone {} Hz / {} ms", freq_hz, duration_ms);
-    }
-}
-
 // ─── Mic (stub: never produces samples) ──────────────────────────────────────
 
 pub struct EspMic;
@@ -184,27 +186,6 @@ impl Mic for EspMic {
         0
     }
     fn available(&self) -> usize {
-        0
-    }
-}
-
-// ─── WiFi (stub: always disconnected) ────────────────────────────────────────
-
-pub struct EspWifi;
-
-impl Wifi for EspWifi {
-    fn is_connected(&self) -> bool {
-        false
-    }
-    fn connect(&self, _ssid: &str) {}
-    fn disconnect(&self) {}
-    fn ssid(&self) -> String {
-        String::new()
-    }
-    fn local_ip(&self) -> String {
-        String::new()
-    }
-    fn signal_dbm(&self) -> i16 {
         0
     }
 }

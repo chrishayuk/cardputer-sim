@@ -1,0 +1,15 @@
+[package]
+name = "cardputer-ui"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+description = "shadcn-style design system for Cardputer apps — tokens, variants, components"
+repository = "https://github.com/chrishayuk/cardputer-sim"
+keywords = ["m5stack", "cardputer", "embedded-ui", "embedded-graphics"]
+categories = ["embedded", "no-std::no-alloc"]
+
+# Pure rendering layer — no_std + alloc, depends only on the HAL trait
+# surface. Works against the sim AND the device with the same calls.
+
+[dependencies]
+cardputer-hal.workspace = true

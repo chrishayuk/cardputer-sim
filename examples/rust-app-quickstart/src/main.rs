@@ -1,17 +1,14 @@
-//! Canonical Cardputer app — this is the entire template for a new project.
-//!
-//!     cargo run                       # sim (default feature)
-//!     cargo +esp flash -p rust-app-quickstart   # device, via workspace `flash` alias
-//!
-//! Same `firmware` body for both targets. The two cfg-gated mains differ
-//! only because esp-hal's `#[main]` macro insists on absolute paths to
-//! `esp_hal` and `esp_backtrace`, so those crates have to be direct deps
-//! of the user's app under the `device` feature.
+//! Canonical Cardputer app — the entire template for a new project.
 
 #![cfg_attr(feature = "device", no_std)]
 #![cfg_attr(feature = "device", no_main)]
 
+extern crate alloc;
+
+use alloc::string::String;
+
 use cardputer::prelude::*;
+use cardputer::ui::{self, tokens};
 
 #[cfg(feature = "device")]
 use esp_backtrace as _;
@@ -27,28 +24,34 @@ fn main() -> std::process::ExitCode {
     cardputer::run(firmware)
 }
 
-fn firmware(p: Platform) {
-    p.display.fill(Color::BLACK);
-    p.display
-        .fill_rect(0, 0, 240, 14, Color::rgb(0xFF, 0x80, 0x10));
-    p.display
-        .draw_text(4, 3, "rust-app-quickstart", Color::BLACK);
-    p.display.draw_text(
-        4,
-        30,
-        "type, enter=clear, esc=quit",
-        Color::rgb(0x80, 0x80, 0x80),
-    );
+const PROMPT_Y: i32 = 50;
+const CURSOR_W: u32 = 10;
+const CURSOR_H: u32 = 20;
 
+fn firmware(p: Platform) {
+    ui::layout(&p, "quickstart", Some("type, enter=clear, esc=quit"));
+
+    let mut text = String::new();
     let mut cursor_on = true;
     let mut last_blink = p.time.millis();
+
+    redraw(&p, &text, cursor_on);
 
     loop {
         let ev = p.keyboard.poll();
         if ev.escape {
             return;
         }
+        for &c in &ev.chars {
+            if text.chars().count() < 18 {
+                text.push(c);
+            }
+        }
+        if ev.backspace {
+            text.pop();
+        }
         if ev.enter {
+            text.clear();
             p.speaker.tone(880, 60, 12_000);
         }
 
@@ -56,14 +59,26 @@ fn firmware(p: Platform) {
         if now.saturating_sub(last_blink) >= 500 {
             cursor_on = !cursor_on;
             last_blink = now;
-            let color = if cursor_on {
-                Color::WHITE
-            } else {
-                Color::BLACK
-            };
-            p.display.fill_rect(14, 50, 6, 10, color);
+        }
+
+        if ev.any_event() || now.saturating_sub(last_blink) < 16 {
+            redraw(&p, &text, cursor_on);
         }
 
         p.time.delay_ms(16);
+    }
+}
+
+fn redraw(p: &Platform, text: &str, cursor_on: bool) {
+    p.display
+        .fill_rect(0, PROMPT_Y - 2, 240, CURSOR_H + 4, tokens::color::BG);
+    p.display
+        .draw_text_big(8, PROMPT_Y, ">", tokens::color::PRIMARY);
+    p.display
+        .draw_text_big(28, PROMPT_Y, text, tokens::color::FG);
+    if cursor_on {
+        let x = 28 + (text.chars().count() as i32) * 10;
+        p.display
+            .fill_rect(x, PROMPT_Y, CURSOR_W, CURSOR_H, tokens::color::FG);
     }
 }

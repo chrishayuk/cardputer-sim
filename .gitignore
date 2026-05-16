@@ -9,6 +9,10 @@ Cargo.lock.bak
 # headless snapshot output
 /snapshots/
 
+# Cached M5Stack factory firmware downloaded by `make factory`. Belongs to
+# M5Stack, not us — don't redistribute via git.
+/firmware/
+
 # python build artefacts
 /python/build/
 /python/*.egg-info/

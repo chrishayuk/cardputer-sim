@@ -11,6 +11,14 @@ description = "ESP32-S3 (Cardputer hardware) backend for cardputer-hal"
 # or via `cargo run --features device` from an app crate (which routes the
 # whole build through the esp toolchain via .cargo/config.toml).
 
+[features]
+default = []
+# Print `[kb] phys=…` lines over esp-println whenever a key transitions.
+# Use this to debug "is the scan even reading the matrix?" without changing
+# user firmware. The umbrella crate's `device` feature can opt in via
+# `--features cardputer-sim/kb-debug`.
+kb-debug = []
+
 [dependencies]
 cardputer-hal.workspace = true
 
@@ -23,6 +31,11 @@ esp-backtrace = { version = "0.15", features = [
 ] }
 esp-println = { version = "0.13", features = ["esp32s3", "log"] }
 esp-alloc = "0.6"
+
+# WiFi via esp-wifi. 0.12 is the release that matches esp-hal 0.23.
+esp-wifi = { version = "0.12", features = ["esp32s3", "wifi", "esp-alloc"] }
+esp-hal-embassy = { version = "0.6", features = ["esp32s3"] }
+heapless = "0.8"
 
 # Display stack — ST7789 over SPI via mipidsi + embedded-graphics.
 mipidsi = "0.8"

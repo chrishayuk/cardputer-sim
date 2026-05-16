@@ -44,14 +44,17 @@ cargo run -p cardsim -- --board=cardputer-adv --script-port=9123 --sd-mount=./sd
 | Crate | What it shows | Sim | Device |
 |---|---|---|---|
 | [`rust-app-quickstart`](examples/rust-app-quickstart) | Canonical 30-line template — typing, cursor blink, beep on Enter | ✅ | ✅ |
-| [`rust-clock`](examples/rust-clock) | H:M:S stopwatch with centisecond ticker — `p.time` + `p.display` | ✅ | ✅ |
-| [`rust-piano`](examples/rust-piano) | One-row chromatic piano + LED rainbow — keyboard + speaker + LED | ✅ | ✅ |
+| [`rust-clock`](examples/rust-clock) | H:M:S stopwatch with centisecond ticker — exercises `Time` + redraw throttling | ✅ | ✅ |
+| [`rust-piano`](examples/rust-piano) | Chromatic piano on the keyboard, LED rainbow per press — keyboard + speaker + LED | ✅ | ✅ |
 | [`rust-snake`](examples/rust-snake) | Classic snake on a 30×15 grid with food, score, game-over screen | ✅ | ✅ |
+| [`rust-vumeter`](examples/rust-vumeter) | Animated bar following peak amplitude of generated tones — display + speaker | ✅ | ✅ |
+| [`rust-wifi-status`](examples/rust-wifi-status) | Link-state panel for the real WiFi driver: SSID, connected/disconnected, IP, RSSI | ✅ | ✅ |
+| [`rust-imu-level`](examples/rust-imu-level) | Bubble level driven by the BMI270 accelerometer (Adv board only) | ✅ (with `--board=cardputer-adv`) | ⚠️ Adv profile not wired on device yet |
 | [`rust-hello-world`](examples/rust-hello-world) | Minimal display demo, pre-`cardputer` umbrella shape | ✅ | — |
 | [`rust-mcp-repl`](examples/rust-mcp-repl) | REPL that talks JSON-RPC to a local MCP server | ✅ | — |
 | [`headless-snapshot`](examples/headless-snapshot) | CI-friendly PNG capture via `frontend-headless` | ✅ | — |
 
-All four `cardputer`-based demos build for **both** the sim and the real Cardputer with no source changes — only the active Cargo feature differs.
+Every `cardputer-sim`-based demo above builds for **both** the sim and the real Cardputer with no source changes — only the active Cargo feature differs. The `Makefile` has shortcuts for all of them (`make piano`, `make wifi-status`, `make flash APP=rust-snake`, etc.).
 
 ### Writing your own app
 
@@ -62,7 +65,7 @@ cargo run -p rust-app-quickstart                     # sim — opens a window
 cargo +esp flash -p rust-app-quickstart              # device — flashes ESP32-S3
 ```
 
-See [`docs/writing-apps.md`](docs/writing-apps.md) and the [`rust-app-quickstart`](examples/rust-app-quickstart) example for the full template, and [Device toolchain setup](docs/writing-apps.md#device-toolchain-setup) for one-time `espup` install. The device backend is end-to-end wired but most peripherals are currently stubs that log over `esp-println` — see [`cardputer-hal-esp/src/lib.rs`](crates/cardputer-hal-esp/src/lib.rs) for the TODO list per peripheral.
+See [`docs/writing-apps.md`](docs/writing-apps.md) and the [`rust-app-quickstart`](examples/rust-app-quickstart) example for the full template, and [Device toolchain setup](docs/writing-apps.md#device-toolchain-setup) for the one-time `espup` install. Note: pin `espflash` to `^3.3` (`cargo install espflash --version "^3.3" --locked`) — 4.x rejects our bare-metal ELFs with a missing-App-Descriptor error; details + the proper fix are in [Troubleshooting](docs/writing-apps.md#troubleshooting). The device backend is wired end-to-end with real drivers for display / keyboard / LED / speaker / WiFi init / time / G0; mic / SD / IR / IMU / codec / jack are still stubs that log over `esp-println`. See [`cardputer-hal-esp/src/lib.rs`](crates/cardputer-hal-esp/src/lib.rs) for the per-peripheral status.
 
 ### MCP REPL demo
 
@@ -240,6 +243,30 @@ assert_matches_golden(&report.captures[0], "tests/golden/after-type.png", 4, 50)
 ```
 
 `channel_tolerance` is per-channel slop (handle anti-aliasing wobble); `pixel_tolerance` is the count of pixels allowed over that threshold.
+
+## Ecosystem context
+
+Other things you might confuse this with — and where each one wins:
+
+- **[Wokwi](https://wokwi.com/)** — cloud ESP32 simulator that runs real binaries via near-cycle-accurate emulation. Supports ESP32-S3 generically and many M5Stack boards (Core S3, AtomS3, etc.) but as of writing has no first-class Cardputer board, so you'd wire one up by hand against a generic S3. **Use Wokwi when**: you need cycle accuracy, real WiFi/BLE emulation, FreeRTOS task scheduling, or you're running C++/Arduino firmware that depends on those.
+- **[Kezii/Rust-M5Stack-Cardputer](https://github.com/Kezii/Rust-M5Stack-Cardputer)** — on-device Rust HAL + examples for the Cardputer (3D demo, terminal, ESP-NOW remote keyboard). Mature, runs on real hardware. **Use it when**: you want to skip the sim and develop directly on the device with a battle-tested HAL.
+- **[`m5cardputer` crate](https://crates.io/crates/m5cardputer)** (by `~doesnotcompete`) — ESP-IDF-based Rust board support: mipidsi display driver, PWM backlight, keyboard reader. **Use it when**: you're already deep in the esp-idf ecosystem and want a thin BSP.
+- **[`cardputer` crate](https://crates.io/crates/cardputer)** (by syurazo) — "Utilities for M5Stack Cardputer and Cardputer-Adv," published Oct 2025. **Important caveat**: this is a separate published crate that occupies the `cardputer` name on crates.io. If/when **this** project publishes, the umbrella crate will need to rename (likely `cardputer-sim`).
+
+**Where this project sits**: a same-source dev loop where `fn firmware(p: Platform)` runs in a native window (or a browser tab, or a CI runner), then flashes to silicon — fast iteration without booting an emulator, Cardputer-specific peripherals modeled faithfully against the upstream Arduino library's pin map and matrix table. We're complementary to the on-device HALs above, not a replacement.
+
+### Trade-offs we own
+
+Things this sim **doesn't** try to do, and what to use instead:
+
+| If you need… | Use… |
+|---|---|
+| Cycle-accurate ESP32-S3 timing, DMA, or interrupt-latency bugs | QEMU-Espressif or Wokwi |
+| FreeRTOS task-preemption ordering correctness | QEMU-Espressif |
+| Real WiFi/BLE radio behavior, scanning, AP physics | Wokwi or a real device |
+| Running unmodified Arduino/C++ firmware (NEMO, Bruce, the DOOM port) | Wokwi today; this sim once **M7** lands |
+
+Our simulator does API redirection at the HAL boundary, not CPU emulation. That's why `cargo run` is instant and why the same firmware flashes unchanged — but it's also why anything below the HAL line (instruction timing, scheduler internals, radio physics) is firmly out of scope.
 
 ## Roadmap
 

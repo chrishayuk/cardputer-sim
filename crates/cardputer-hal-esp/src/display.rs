@@ -11,7 +11,10 @@ use cardputer_hal::{Color, Display, DISPLAY_HEIGHT, DISPLAY_WIDTH};
 use critical_section::Mutex;
 use display_interface_spi::SPIInterface;
 use embedded_graphics::{
-    mono_font::{ascii::FONT_6X10, MonoTextStyle},
+    mono_font::{
+        ascii::{FONT_10X20, FONT_6X10},
+        MonoTextStyle,
+    },
     pixelcolor::Rgb565,
     prelude::*,
     primitives::{PrimitiveStyle, Rectangle},
@@ -127,6 +130,13 @@ impl Display for EspDisplay {
     fn draw_text(&self, x: i32, y: i32, text: &str, color: Color) {
         with_display(|d| {
             let style = MonoTextStyle::new(&FONT_6X10, to_rgb565(color));
+            let _ = Text::with_baseline(text, Point::new(x, y), style, Baseline::Top).draw(d);
+        });
+    }
+
+    fn draw_text_big(&self, x: i32, y: i32, text: &str, color: Color) {
+        with_display(|d| {
+            let style = MonoTextStyle::new(&FONT_10X20, to_rgb565(color));
             let _ = Text::with_baseline(text, Point::new(x, y), style, Baseline::Top).draw(d);
         });
     }

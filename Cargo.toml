@@ -5,6 +5,7 @@ members = [
     "crates/cardsim-core",
     "crates/cardputer-hal-sim",
     "crates/cardputer",
+    "crates/cardputer-ui",
     "crates/cardputer-hal-esp",
     "crates/frontend-native",
     "crates/frontend-headless",
@@ -14,8 +15,13 @@ members = [
     "examples/rust-hello-world",
     "examples/rust-app-quickstart",
     "examples/rust-clock",
+    "examples/rust-bauer-clock",
+    "examples/rust-ui-gallery",
     "examples/rust-piano",
     "examples/rust-snake",
+    "examples/rust-wifi-status",
+    "examples/rust-imu-level",
+    "examples/rust-vumeter",
     "examples/rust-mcp-repl",
     "examples/mcp-mock-server",
     "examples/mcp-stdio-bridge",
@@ -30,6 +36,7 @@ default-members = [
     "crates/cardsim-core",
     "crates/cardputer-hal-sim",
     "crates/cardputer",
+    "crates/cardputer-ui",
     "crates/frontend-native",
     "crates/frontend-headless",
     "crates/frontend-wasm",
@@ -38,8 +45,13 @@ default-members = [
     "examples/rust-hello-world",
     "examples/rust-app-quickstart",
     "examples/rust-clock",
+    "examples/rust-bauer-clock",
+    "examples/rust-ui-gallery",
     "examples/rust-piano",
     "examples/rust-snake",
+    "examples/rust-wifi-status",
+    "examples/rust-imu-level",
+    "examples/rust-vumeter",
     "examples/rust-mcp-repl",
     "examples/mcp-mock-server",
     "examples/mcp-stdio-bridge",
@@ -56,7 +68,8 @@ repository = "https://github.com/chrishayuk/cardputer-sim"
 cardputer-hal = { path = "crates/cardputer-hal" }
 cardsim-core = { path = "crates/cardsim-core" }
 cardputer-hal-sim = { path = "crates/cardputer-hal-sim" }
-cardputer = { path = "crates/cardputer", default-features = false }
+cardputer-sim = { path = "crates/cardputer", default-features = false }
+cardputer-ui = { path = "crates/cardputer-ui" }
 cardputer-hal-esp = { path = "crates/cardputer-hal-esp" }
 frontend-native = { path = "crates/frontend-native" }
 frontend-headless = { path = "crates/frontend-headless" }

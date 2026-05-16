@@ -1,9 +1,21 @@
 [package]
-name = "cardputer"
+name = "cardputer-sim"
 version.workspace = true
 edition.workspace = true
 license.workspace = true
 description = "Write a Cardputer app once, run it on the simulator and flash it to the device"
+repository = "https://github.com/chrishayuk/cardputer-sim"
+homepage = "https://github.com/chrishayuk/cardputer-sim"
+documentation = "https://docs.rs/cardputer-sim"
+keywords = ["m5stack", "cardputer", "esp32", "simulator", "embedded"]
+categories = ["embedded", "simulation", "hardware-support"]
+readme = "../../README.md"
+
+# The crate is published as `cardputer-sim` (the bare `cardputer` name is
+# already taken on crates.io), but the library import path is `cardputer`
+# so user code reads `use cardputer::prelude::*;` unchanged.
+[lib]
+name = "cardputer"
 
 [features]
 default = ["sim"]
@@ -12,9 +24,14 @@ sim = ["dep:frontend-native", "dep:cardputer-hal-sim"]
 # Device backend — Cardputer hardware via esp-hal. Build with the esp Rust
 # toolchain and target xtensa-esp32s3-none-elf.
 device = ["dep:cardputer-hal-esp"]
+# Pass-through for cardputer-hal-esp's keyboard-scan diagnostic. Build with
+# `--features device,kb-debug` to print phys/logical key transitions over
+# the esp-println serial output.
+kb-debug = ["cardputer-hal-esp?/kb-debug"]
 
 [dependencies]
 cardputer-hal.workspace = true
+cardputer-ui.workspace = true
 frontend-native = { workspace = true, optional = true }
 cardputer-hal-sim = { workspace = true, optional = true }
 cardputer-hal-esp = { workspace = true, optional = true }
