@@ -1,0 +1,15 @@
+[package]
+name = "rust-hello-world"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+description = "Minimal Cardputer firmware: 'Hello, Cardputer!'"
+
+[[bin]]
+name = "rust-hello-world"
+path = "src/main.rs"
+
+[dependencies]
+cardputer-hal.workspace = true
+cardputer-hal-sim.workspace = true
+frontend-native.workspace = true

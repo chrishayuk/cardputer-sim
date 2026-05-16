@@ -1,0 +1,14 @@
+[package]
+name = "mcp-stdio-bridge"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+description = "Adapter: spawns an MCP stdio server, exposes it via the cardsim line-delimited JSON-RPC protocol on TCP"
+
+[[bin]]
+name = "mcp-stdio-bridge"
+path = "src/main.rs"
+
+[dependencies]
+serde.workspace = true
+serde_json.workspace = true

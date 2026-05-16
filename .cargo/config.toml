@@ -1,0 +1,17 @@
+# Workspace-level cargo config.
+#
+# Aliases:
+#   cargo +esp flash -p <app>   build for ESP32-S3 and flash + serial-monitor
+#   cargo +esp dbuild -p <app>  build for ESP32-S3 (no flash)
+#
+# The `+esp` prefix is consumed by rustup to pick the Xtensa Rust toolchain
+# before cargo sees the alias. Don't try to bake `+esp` into the alias body —
+# cargo doesn't parse toolchain overrides from alias text.
+
+[alias]
+flash = "run --release --no-default-features --features device --target xtensa-esp32s3-none-elf -Z build-std=alloc,core"
+dbuild = "build --release --no-default-features --features device --target xtensa-esp32s3-none-elf -Z build-std=alloc,core"
+
+[target.xtensa-esp32s3-none-elf]
+runner = "espflash flash --monitor"
+rustflags = ["-C", "link-arg=-Tlinkall.x"]

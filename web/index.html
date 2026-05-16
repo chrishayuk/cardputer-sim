@@ -1,0 +1,273 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <title>Cardputer Sim</title>
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <style>
+      :root {
+        color-scheme: dark;
+        font-family: system-ui, sans-serif;
+      }
+      body {
+        margin: 0;
+        background: #0a0d14;
+        color: #ecf0f8;
+        min-height: 100vh;
+        display: flex;
+        flex-direction: column;
+        align-items: center;
+        gap: 1.25rem;
+        padding: 2rem 1rem 3rem;
+      }
+      .device {
+        background: #141822;
+        border-radius: 14px;
+        padding: 1rem;
+        box-shadow: 0 8px 32px rgba(0, 0, 0, 0.5);
+        display: flex;
+        gap: 12px;
+        align-items: flex-start;
+      }
+      canvas {
+        display: block;
+        image-rendering: pixelated;
+        image-rendering: crisp-edges;
+        width: 720px;
+        height: 405px;
+        background: #000;
+        border-radius: 6px;
+      }
+      #led {
+        width: 24px;
+        height: 24px;
+        border-radius: 50%;
+        background: #000;
+        border: 2px solid #222;
+        align-self: flex-start;
+        margin-top: 8px;
+        transition: background-color 100ms linear, box-shadow 100ms linear;
+      }
+      .panel {
+        display: flex;
+        gap: 0.5rem;
+        flex-wrap: wrap;
+        align-items: center;
+        max-width: 720px;
+        justify-content: center;
+      }
+      button,
+      .toggle {
+        background: #222837;
+        color: #ecf0f8;
+        border: 1px solid #2f3645;
+        border-radius: 6px;
+        padding: 0.4rem 0.7rem;
+        font: inherit;
+        cursor: pointer;
+      }
+      button:hover,
+      .toggle:hover {
+        background: #2a3142;
+      }
+      .toggle[aria-pressed="true"] {
+        background: #2c5d3a;
+        border-color: #3a8252;
+      }
+      .audio-warn {
+        font-size: 0.8rem;
+        opacity: 0.6;
+        max-width: 720px;
+        text-align: center;
+      }
+      header,
+      footer {
+        text-align: center;
+        opacity: 0.75;
+        font-size: 0.85rem;
+        max-width: 720px;
+      }
+      kbd {
+        background: #2a2f3d;
+        border-radius: 3px;
+        padding: 0 0.35em;
+        font-family: ui-monospace, monospace;
+      }
+    </style>
+  </head>
+  <body>
+    <header>
+      <h1 style="margin: 0 0 0.5rem">Cardputer Sim — WASM preview</h1>
+      <p style="margin: 0">
+        Click the screen and type. <kbd>Enter</kbd> clears the line and beeps.
+      </p>
+    </header>
+
+    <div class="device">
+      <canvas id="screen" width="240" height="135" tabindex="0"></canvas>
+      <div id="led" title="WS2812 indicator"></div>
+    </div>
+
+    <div class="panel">
+      <button id="audio-start">Enable audio</button>
+      <button id="btn-tap">G0 tap</button>
+      <button class="toggle" id="jack-toggle" aria-pressed="false">
+        Jack: out
+      </button>
+      <button id="tilt-flat">Tilt flat</button>
+      <button id="tilt-side">Tilt side</button>
+    </div>
+
+    <p class="audio-warn">
+      Audio is muted until you click <strong>Enable audio</strong> — browsers
+      block <code>AudioContext</code> from starting without a user gesture.
+    </p>
+
+    <footer>
+      First-pass browser build. Native demos run with
+      <kbd>cargo run -p cardsim</kbd>.
+    </footer>
+
+    <script type="module">
+      import init, {
+        cardsim_init,
+        cardsim_tick,
+        cardsim_char,
+        cardsim_special,
+        cardsim_framebuffer,
+        cardsim_framebuffer_bytes,
+        cardsim_width,
+        cardsim_height,
+        cardsim_get_led,
+        cardsim_set_imu,
+        cardsim_set_jack,
+        cardsim_btn_tap,
+        cardsim_audio_pop_f32,
+        cardsim_audio_set_sample_rate,
+      } from "./pkg/frontend_wasm.js";
+
+      const SPECIAL = new Set([
+        "Enter",
+        "Backspace",
+        "Tab",
+        "Escape",
+        "ArrowUp",
+        "ArrowDown",
+        "ArrowLeft",
+        "ArrowRight",
+      ]);
+
+      async function run() {
+        await init();
+        cardsim_init();
+
+        const canvas = document.getElementById("screen");
+        const ledDot = document.getElementById("led");
+        const ctx = canvas.getContext("2d");
+        const w = cardsim_width();
+        const h = cardsim_height();
+        canvas.width = w;
+        canvas.height = h;
+        const image = ctx.createImageData(w, h);
+        const buffer = new Uint8Array(cardsim_framebuffer_bytes());
+
+        // Keyboard forwarding
+        canvas.addEventListener("keydown", (e) => {
+          if (SPECIAL.has(e.key)) {
+            cardsim_special(e.key);
+            e.preventDefault();
+            return;
+          }
+          if (e.key.length === 1 && !e.ctrlKey && !e.metaKey && !e.altKey) {
+            cardsim_char(e.key);
+            e.preventDefault();
+          }
+        });
+        canvas.focus();
+        canvas.addEventListener("click", () => canvas.focus());
+
+        // Panel controls
+        document
+          .getElementById("btn-tap")
+          .addEventListener("click", () => cardsim_btn_tap());
+
+        const jackBtn = document.getElementById("jack-toggle");
+        let jackInserted = false;
+        jackBtn.addEventListener("click", () => {
+          jackInserted = !jackInserted;
+          cardsim_set_jack(jackInserted);
+          jackBtn.setAttribute("aria-pressed", String(jackInserted));
+          jackBtn.textContent = `Jack: ${jackInserted ? "in" : "out"}`;
+        });
+
+        document
+          .getElementById("tilt-flat")
+          .addEventListener("click", () => cardsim_set_imu(0, 0, 1, 0, 0, 0, 25));
+        document
+          .getElementById("tilt-side")
+          .addEventListener("click", () =>
+            cardsim_set_imu(0.8, 0, 0.6, 0, 0, 0, 25),
+          );
+
+        // WebAudio — must be started after a user gesture per browser policy.
+        const audioBtn = document.getElementById("audio-start");
+        let audioCtx = null;
+        let audioNode = null;
+        audioBtn.addEventListener("click", async () => {
+          if (audioCtx) {
+            await audioCtx.resume();
+            audioBtn.textContent = "Audio on";
+            audioBtn.disabled = true;
+            return;
+          }
+          audioCtx = new (window.AudioContext || window.webkitAudioContext)({
+            sampleRate: 44100,
+          });
+          cardsim_audio_set_sample_rate(audioCtx.sampleRate);
+          // ScriptProcessorNode is deprecated but works everywhere — fine
+          // for a 240×135 demo. Worklet is an obvious upgrade later.
+          audioNode = audioCtx.createScriptProcessor(4096, 0, 1);
+          const scratch = new Float32Array(4096);
+          audioNode.onaudioprocess = (e) => {
+            cardsim_audio_pop_f32(scratch);
+            e.outputBuffer.getChannelData(0).set(scratch);
+          };
+          audioNode.connect(audioCtx.destination);
+          audioBtn.textContent = "Audio on";
+          audioBtn.disabled = true;
+        });
+
+        let last = performance.now();
+        function frame(now) {
+          const dt = Math.min(64, Math.round(now - last));
+          last = now;
+          cardsim_tick(dt);
+          cardsim_framebuffer(buffer);
+          image.data.set(buffer);
+          ctx.putImageData(image, 0, 0);
+
+          const led = cardsim_get_led();
+          if (led === 0) {
+            ledDot.style.background = "#000";
+            ledDot.style.boxShadow = "none";
+          } else {
+            const css = `#${led.toString(16).padStart(6, "0")}`;
+            ledDot.style.background = css;
+            ledDot.style.boxShadow = `0 0 14px ${css}`;
+          }
+
+          requestAnimationFrame(frame);
+        }
+        requestAnimationFrame(frame);
+      }
+
+      run().catch((e) => {
+        console.error(e);
+        document.body.insertAdjacentHTML(
+          "beforeend",
+          `<pre style="color:#f66">${e}</pre>`,
+        );
+      });
+    </script>
+  </body>
+</html>

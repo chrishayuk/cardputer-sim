@@ -1,0 +1,76 @@
+[workspace]
+resolver = "2"
+members = [
+    "crates/cardputer-hal",
+    "crates/cardsim-core",
+    "crates/cardputer-hal-sim",
+    "crates/cardputer",
+    "crates/cardputer-hal-esp",
+    "crates/frontend-native",
+    "crates/frontend-headless",
+    "crates/frontend-wasm",
+    "crates/cardsim-script",
+    "apps/cardsim",
+    "examples/rust-hello-world",
+    "examples/rust-app-quickstart",
+    "examples/rust-clock",
+    "examples/rust-piano",
+    "examples/rust-snake",
+    "examples/rust-mcp-repl",
+    "examples/mcp-mock-server",
+    "examples/mcp-stdio-bridge",
+    "examples/headless-snapshot",
+]
+# Host builds (`cargo build --workspace`) skip the ESP backend because esp-hal
+# can't compile for darwin/linux. Build it explicitly with
+# `cargo build -p cardputer-hal-esp` (which uses the esp toolchain via the
+# crate's own .cargo/config.toml) or via an app that turns on `--features device`.
+default-members = [
+    "crates/cardputer-hal",
+    "crates/cardsim-core",
+    "crates/cardputer-hal-sim",
+    "crates/cardputer",
+    "crates/frontend-native",
+    "crates/frontend-headless",
+    "crates/frontend-wasm",
+    "crates/cardsim-script",
+    "apps/cardsim",
+    "examples/rust-hello-world",
+    "examples/rust-app-quickstart",
+    "examples/rust-clock",
+    "examples/rust-piano",
+    "examples/rust-snake",
+    "examples/rust-mcp-repl",
+    "examples/mcp-mock-server",
+    "examples/mcp-stdio-bridge",
+    "examples/headless-snapshot",
+]
+
+[workspace.package]
+version = "0.1.0"
+edition = "2021"
+license = "MIT OR Apache-2.0"
+repository = "https://github.com/chrishayuk/cardputer-sim"
+
+[workspace.dependencies]
+cardputer-hal = { path = "crates/cardputer-hal" }
+cardsim-core = { path = "crates/cardsim-core" }
+cardputer-hal-sim = { path = "crates/cardputer-hal-sim" }
+cardputer = { path = "crates/cardputer", default-features = false }
+cardputer-hal-esp = { path = "crates/cardputer-hal-esp" }
+frontend-native = { path = "crates/frontend-native" }
+frontend-headless = { path = "crates/frontend-headless" }
+cardsim-script = { path = "crates/cardsim-script" }
+
+embedded-graphics = "0.8"
+minifb = "0.27"
+cpal = "0.15"
+serde = { version = "1", features = ["derive"] }
+serde_json = "1"
+png = "0.17"
+
+[profile.dev]
+opt-level = 1
+
+[profile.dev.package."*"]
+opt-level = 3

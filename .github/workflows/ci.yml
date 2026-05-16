@@ -1,0 +1,112 @@
+name: ci
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+  workflow_dispatch:
+
+env:
+  CARGO_TERM_COLOR: always
+  RUSTFLAGS: -D warnings
+
+jobs:
+  # ─── Host build + tests + lint ────────────────────────────────────────────
+  test:
+    name: test (${{ matrix.os }})
+    runs-on: ${{ matrix.os }}
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-latest, macos-latest]
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Install Linux build deps
+        if: runner.os == 'Linux'
+        # minifb needs X11 dev libs; cpal needs alsa dev libs.
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y libx11-dev libxkbcommon-dev libxi-dev libgl1-mesa-dev libasound2-dev
+
+      - uses: dtolnay/rust-toolchain@stable
+        with:
+          components: rustfmt, clippy
+
+      - uses: Swatinem/rust-cache@v2
+
+      - name: rustfmt
+        run: cargo fmt --all -- --check
+
+      - name: build
+        run: cargo build --workspace --exclude cardputer-hal-esp
+
+      - name: clippy
+        run: cargo clippy --workspace --exclude cardputer-hal-esp --all-targets -- -D warnings
+
+      - name: test
+        run: cargo test --workspace --exclude cardputer-hal-esp
+
+  # ─── Coverage (Linux only, single shot) ───────────────────────────────────
+  coverage:
+    name: coverage
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Install Linux build deps
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y libx11-dev libxkbcommon-dev libxi-dev libgl1-mesa-dev libasound2-dev
+
+      - uses: dtolnay/rust-toolchain@stable
+        with:
+          components: llvm-tools-preview
+
+      - uses: Swatinem/rust-cache@v2
+
+      - uses: taiki-e/install-action@cargo-llvm-cov
+
+      - name: cargo llvm-cov --lcov
+        run: cargo llvm-cov --workspace --exclude cardputer-hal-esp --lcov --output-path lcov.info
+
+      - name: Summary in the job log
+        run: cargo llvm-cov --workspace --exclude cardputer-hal-esp --summary-only
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: lcov-report
+          path: lcov.info
+
+  # ─── Device build (ESP32-S3, xtensa) ──────────────────────────────────────
+  device:
+    name: device build (xtensa-esp32s3)
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Install espup + Xtensa Rust toolchain
+        # esp-rs/xtensa-toolchain handles the espup install + esp toolchain
+        # provisioning. Pins to a known-good version per the action's docs.
+        uses: esp-rs/xtensa-toolchain@v1.5
+        with:
+          default: false
+          buildtargets: esp32s3
+          ldproxy: false
+
+      - uses: Swatinem/rust-cache@v2
+
+      - name: Build cardputer-hal-esp
+        run: cargo +esp build -p cardputer-hal-esp
+
+      - name: Build rust-app-quickstart for device
+        run: cargo +esp dbuild -p rust-app-quickstart
+
+      - name: Build rust-clock for device
+        run: cargo +esp dbuild -p rust-clock
+
+      - name: Build rust-piano for device
+        run: cargo +esp dbuild -p rust-piano
+
+      - name: Build rust-snake for device
+        run: cargo +esp dbuild -p rust-snake

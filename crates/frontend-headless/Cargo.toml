@@ -1,0 +1,12 @@
+[package]
+name = "frontend-headless"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+description = "Window-less frontend for CI snapshot tests and offline rendering"
+
+[dependencies]
+cardputer-hal.workspace = true
+cardsim-core.workspace = true
+cardputer-hal-sim.workspace = true
+png.workspace = true

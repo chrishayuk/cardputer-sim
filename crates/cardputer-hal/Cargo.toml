@@ -1,0 +1,14 @@
+[package]
+name = "cardputer-hal"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+description = "User-facing HAL types and traits for Cardputer firmware"
+
+[features]
+default = []
+# Enables `impl From<std::io::Error> for SdError`. Host backends (sim, host
+# tooling) turn this on; device backends running no_std leave it off.
+std = []
+
+[dependencies]

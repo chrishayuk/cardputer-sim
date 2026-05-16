@@ -1,0 +1,20 @@
+[package]
+name = "cardputer"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+description = "Write a Cardputer app once, run it on the simulator and flash it to the device"
+
+[features]
+default = ["sim"]
+# Host simulator backend — opens a window via frontend-native.
+sim = ["dep:frontend-native", "dep:cardputer-hal-sim"]
+# Device backend — Cardputer hardware via esp-hal. Build with the esp Rust
+# toolchain and target xtensa-esp32s3-none-elf.
+device = ["dep:cardputer-hal-esp"]
+
+[dependencies]
+cardputer-hal.workspace = true
+frontend-native = { workspace = true, optional = true }
+cardputer-hal-sim = { workspace = true, optional = true }
+cardputer-hal-esp = { workspace = true, optional = true }

@@ -1,0 +1,15 @@
+[package]
+name = "headless-snapshot"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+description = "Demonstrates the headless frontend: types 'hi cardputer', captures three PNGs"
+
+[[bin]]
+name = "headless-snapshot"
+path = "src/main.rs"
+
+[dependencies]
+cardputer-hal.workspace = true
+cardputer-hal-sim.workspace = true
+frontend-headless.workspace = true

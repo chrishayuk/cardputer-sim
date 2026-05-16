@@ -1,0 +1,15 @@
+[package]
+name = "cardsim"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+description = "Cardputer Simulator CLI runner"
+
+[[bin]]
+name = "cardsim"
+path = "src/main.rs"
+
+[dependencies]
+cardputer-hal.workspace = true
+cardputer-hal-sim.workspace = true
+frontend-native.workspace = true

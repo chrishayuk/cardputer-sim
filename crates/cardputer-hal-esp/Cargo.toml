@@ -1,0 +1,34 @@
+[package]
+name = "cardputer-hal-esp"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+description = "ESP32-S3 (Cardputer hardware) backend for cardputer-hal"
+
+# This crate only builds for xtensa-esp32s3-none-elf. It is excluded from the
+# default host workspace build via the workspace's `default-members` filter —
+# you build it explicitly with `cargo +esp build --target xtensa-esp32s3-none-elf`
+# or via `cargo run --features device` from an app crate (which routes the
+# whole build through the esp toolchain via .cargo/config.toml).
+
+[dependencies]
+cardputer-hal.workspace = true
+
+esp-hal = { version = "0.23", features = ["esp32s3"] }
+esp-backtrace = { version = "0.15", features = [
+    "esp32s3",
+    "panic-handler",
+    "exception-handler",
+    "println",
+] }
+esp-println = { version = "0.13", features = ["esp32s3", "log"] }
+esp-alloc = "0.6"
+
+# Display stack — ST7789 over SPI via mipidsi + embedded-graphics.
+mipidsi = "0.8"
+display-interface-spi = "0.5"
+embedded-graphics = "0.8"
+embedded-hal = "1.0"
+embedded-hal-bus = "0.2"
+critical-section = "1.2"
+

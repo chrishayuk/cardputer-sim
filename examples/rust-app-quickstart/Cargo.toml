@@ -1,0 +1,30 @@
+[package]
+name = "rust-app-quickstart"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+description = "Canonical 'write your own Cardputer app' template — one file, builds for sim and device"
+
+[[bin]]
+name = "rust-app-quickstart"
+path = "src/main.rs"
+
+[features]
+default = ["sim"]
+sim = ["cardputer/sim"]
+device = ["cardputer/device", "dep:esp-hal", "dep:esp-backtrace"]
+
+[dependencies]
+cardputer = { workspace = true, default-features = false }
+
+# Only used under --features device. esp-hal's #[main] proc-macro emits
+# absolute `::esp_hal::...` paths in its expansion, so the user's crate
+# must have esp-hal directly in scope; same goes for esp-backtrace's
+# panic-handler registration.
+esp-hal = { version = "0.23", features = ["esp32s3"], optional = true }
+esp-backtrace = { version = "0.15", features = [
+    "esp32s3",
+    "panic-handler",
+    "exception-handler",
+    "println",
+], optional = true }

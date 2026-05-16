@@ -1,0 +1,10 @@
+[package]
+name = "cardsim-core"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+description = "Virtual Cardputer board state and peripheral model"
+
+[dependencies]
+cardputer-hal.workspace = true
+embedded-graphics.workspace = true

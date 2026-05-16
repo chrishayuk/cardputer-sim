@@ -1,0 +1,22 @@
+[package]
+name = "rust-snake"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+description = "Cardputer demo: classic snake on a 30×15 grid"
+
+[[bin]]
+name = "rust-snake"
+path = "src/main.rs"
+
+[features]
+default = ["sim"]
+sim = ["cardputer/sim"]
+device = ["cardputer/device", "dep:esp-hal", "dep:esp-backtrace"]
+
+[dependencies]
+cardputer = { workspace = true, default-features = false }
+esp-hal = { version = "0.23", features = ["esp32s3"], optional = true }
+esp-backtrace = { version = "0.15", features = [
+    "esp32s3", "panic-handler", "exception-handler", "println",
+], optional = true }
